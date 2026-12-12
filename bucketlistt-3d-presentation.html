@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bucketlistt — 3D Interactive Project Presentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-cream: #FDF4DF;
+      --bg-cream-light: #FFF9EC;
+      --bg-cream-deep: #F6E5C0;
+      --brand-red: #E32919;
+      --brand-red-dark: #B91C10;
+      --brand-gold: #F4B41A;
+      --brand-ink: #141414;
+      --brand-muted: #524B42;
+      --brand-green: #10B981;
+      --border-ink: 2px solid #141414;
+      --shadow-hard: 6px 6px 0px #141414;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 20% 20%, var(--bg-cream-light) 0%, var(--bg-cream) 55%, var(--bg-cream-deep) 100%);
+      color: var(--brand-ink);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    #webgl-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Top Navigation Bar */
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 64px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 50;
+      background: rgba(253, 244, 223, 0.84);
+      backdrop-filter: blur(12px);
+      border-bottom: 1.5px solid rgba(20, 20, 20, 0.12);
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.35rem;
+      letter-spacing: -0.04em;
+      color: var(--brand-red);
+      flex-shrink: 0;
+    }
+
+    .brand-logo .arc { position: relative; display: inline-block; }
+    .brand-logo .arc::after {
+      content: '';
+      position: absolute;
+      top: -6px; left: 2px;
+      width: 15px; height: 8px;
+      border-top: 2.5px solid var(--brand-red);
+      border-radius: 50% 50% 0 0;
+      transform: rotate(-12deg);
+    }
+
+    .brand-tag {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: var(--brand-ink);
+      color: var(--bg-cream);
+      padding: 4px 10px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .nav-pills {
+      display: flex;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.78);
+      padding: 4px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(20, 20, 20, 0.15);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav-pills::-webkit-scrollbar { display: none; }
+
+    .nav-pill {
+      border: none;
+      background: transparent;
+      color: var(--brand-muted);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-pill:hover { color: var(--brand-ink); background: rgba(244, 180, 26, 0.22); }
+    .nav-pill.active {
+      background: var(--brand-red);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(227, 41, 25, 0.28);
+    }
+
+    .controls-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .btn-icon {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid var(--brand-ink);
+      background: #fff;
+      color: var(--brand-ink);
+      font-weight: 800;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .btn-icon:hover { transform: translateY(-2px); background: var(--brand-gold); }
+
+    .slide-counter {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 0.85rem;
+      min-width: 50px;
+      text-align: center;
+    }
+
+    /* Slide Viewport */
+    .deck-stage {
+      position: relative;
+      width: 100%; height: 100%;
+      padding-top: 64px;
+      z-index: 10;
+      perspective: 1600px;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 64px 0 0 0;
+      padding: 24px 48px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(60px, 0, -120px) rotateY(8deg) scale(0.96);
+      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 0) rotateY(0deg) scale(1);
+    }
+
+    .slide.prev {
+      opacity: 0;
+      transform: translate3d(-60px, 0, -120px) rotateY(-8deg) scale(0.96);
+    }
+
+    .container { max-width: 1260px; width: 100%; margin: 0 auto; }
+
+    /* Typography */
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--brand-red);
+      background: rgba(227, 41, 25, 0.1);
+      border: 1.5px solid rgba(227, 41, 25, 0.25);
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(2rem, 3.4vw, 3rem);
+      line-height: 1.06;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .highlight-red { color: var(--brand-red); }
+
+    /* Grids */
+    .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 32px; align-items: center; }
+    .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .four-col { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+
+    /* Subtle Wavy Float Animation for All Cards */
+    @keyframes wavyFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @keyframes wavyCardTop {
+      0%, 100% { margin-top: 0px; }
+      50% { margin-top: -9px; }
+    }
+
+    /* Cards */
+    .card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border: var(--border-ink);
+      border-radius: 20px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow-hard);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      animation: wavyFloat 2.6s ease-in-out infinite;
+    }
+    .card:nth-child(2) { animation-delay: 0.35s; }
+    .card:nth-child(3) { animation-delay: 0.7s; }
+    .card:nth-child(4) { animation-delay: 1.05s; }
+    .card:hover {
+      animation-play-state: paused;
+      transform: translateY(-6px);
+      box-shadow: 9px 9px 0px #141414;
+    }
+
+    .card h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.25rem;
+      margin-bottom: 8px;
+      color: var(--brand-ink);
+    }
+
+    .card p {
+      font-size: 0.94rem;
+      color: var(--brand-muted);
+      line-height: 1.5;
+    }
+
+    .card a.proto-link {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--brand-red);
+      word-break: break-all;
+      text-decoration: underline;
+    }
+
+    .card-gold {
+      background: var(--brand-gold);
+      color: var(--brand-ink);
+      border: var(--border-ink);
+      border-radius: 16px;
+      padding: 14px 20px;
+      box-shadow: var(--shadow-hard);
+      margin-top: 22px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      animation: wavyFloat 3.1s ease-in-out infinite;
+      animation-delay: 0.6s;
+    }
+
+    /* Comparison Table (Slide 5) */
+    .table-wrap {
+      background: rgba(255, 255, 255, 0.95);
+      border: var(--border-ink);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow-hard);
+      animation: wavyFloat 2.9s ease-in-out infinite;
+    }
+
+    table.comp-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    table.comp-table th {
+      background: var(--brand-red);
+      color: #fff;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1rem;
+      padding: 16px 20px;
+      border-bottom: var(--border-ink);
+      border-right: 1.5px solid rgba(20, 20, 20, 0.25);
+    }
+
+    table.comp-table td {
+      padding: 15px 20px;
+      font-size: 0.95rem;
+      border-bottom: 1.5px solid rgba(20, 20, 20, 0.14);
+      border-right: 1.5px solid rgba(20, 20, 20, 0.12);
+    }
+
+    table.comp-table tr:last-child td { border-bottom: none; }
+    table.comp-table td:first-child { font-weight: 800; color: var(--brand-ink); }
+    table.comp-table td.b-col { font-weight: 700; color: var(--brand-red); background: rgba(227, 41, 25, 0.05); }
+
+    /* Buttons */
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: var(--brand-red); color: #fff;
+      border: 2px solid var(--brand-ink);
+      box-shadow: 4px 4px 0 var(--brand-ink);
+      padding: 12px 22px; border-radius: 14px;
+      font-family: inherit; font-weight: 800; font-size: 0.95rem;
+      cursor: pointer; transition: all 0.18s ease;
+    }
+    .btn-primary:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--brand-ink); background: var(--brand-red-dark); }
+
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #fff; color: var(--brand-ink);
+      border: 2px solid var(--brand-ink);
+      box-shadow: 4px 4px 0 var(--brand-ink);
+      padding: 12px 20px; border-radius: 14px;
+      font-family: inherit; font-weight: 800; font-size: 0.95rem;
+      cursor: pointer; transition: all 0.18s ease;
+    }
+    .btn-secondary:hover { background: var(--brand-gold); transform: translate(-2px, -2px); }
+
+    /* Cover Slide (Slide 1) */
+    .cover-slide {
+      background: radial-gradient(circle at 82% 18%, #F05232 0%, #D9381E 45%, #B82714 100%);
+      color: #FFF9EC;
+      overflow: hidden;
+    }
+    .cover-sunburst {
+      position: absolute; inset: -30%;
+      background: repeating-conic-gradient(from 0deg at 80% 20%, rgba(255,255,255,0.07) 0deg 10deg, transparent 10deg 22deg);
+      pointer-events: none;
+      animation: slowSpin 80s linear infinite;
+    }
+    @keyframes slowSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .cover-mountains {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      width: 100%; height: 220px; pointer-events: none; z-index: 1;
+    }
+
+    .cover-content {
+      position: relative; z-index: 3;
+      display: grid; grid-template-columns: 1.15fr 0.85fr;
+      align-items: center; gap: 32px;
+      max-width: 1240px; width: 100%; margin: 0 auto;
+    }
+
+    .cover-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #FFF9EC; color: var(--brand-red);
+      font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.05rem;
+      padding: 8px 18px; border-radius: 999px;
+      border: 2px solid var(--brand-ink); box-shadow: 4px 4px 0 var(--brand-ink);
+      margin-bottom: 24px;
+    }
+
+    .cover-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(3rem, 5.6vw, 5.2rem);
+      line-height: 0.98; letter-spacing: -0.035em; font-weight: 700;
+      color: #FFF9EC; text-shadow: 0 6px 24px rgba(20, 20, 20, 0.25);
+      margin-bottom: 18px;
+    }
+
+    .cover-sub {
+      font-size: 1.15rem; color: rgba(255, 249, 236, 0.92);
+      max-width: 500px; line-height: 1.5; margin-bottom: 28px;
+    }
+
+    .bungee-stage {
+      position: relative; height: 440px;
+      display: flex; align-items: center; justify-content: center; perspective: 1000px;
+    }
+
+    .bungee-rig {
+      position: relative; width: 300px; height: 440px;
+      animation: bungeeBounce 4.2s ease-in-out infinite;
+      transform-origin: top center;
+    }
+    @keyframes bungeeBounce {
+      0%, 100% { transform: translateY(-28px) rotate(-2deg); }
+      50% { transform: translateY(22px) rotate(3deg); }
+    }
+
+    /* Funnel Pipeline */
+    .funnel-bar { display: flex; align-items: center; gap: 10px; margin: 10px 0 18px; flex-wrap: wrap; }
+    .funnel-step {
+      background: var(--brand-ink); color: var(--bg-cream);
+      font-weight: 700; font-size: 0.85rem; padding: 7px 16px; border-radius: 999px;
+    }
+    .funnel-step.booked { background: var(--brand-green); color: #fff; }
+    .funnel-arrow { color: var(--brand-red); font-weight: 800; }
+
+    /* Hyper-Realistic 3D Bungee POV Simulator Box (Slide 6) */
+    .sim-box {
+      background: #0F172A; color: #fff;
+      border: 2px solid var(--brand-ink); border-radius: 22px;
+      padding: 20px; box-shadow: var(--shadow-hard);
+      position: relative; overflow: hidden; min-height: 390px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    #sim-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    .sim-overlay { position: relative; z-index: 2; pointer-events: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .sim-hud {
+      background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 14px;
+      padding: 10px 14px; font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.78rem; line-height: 1.5; min-width: 138px; text-align: right;
+    }
+    .sim-hud strong { color: var(--brand-gold); font-size: 0.92rem; }
+    .sim-controls { position: relative; z-index: 2; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .sim-badge {
+      display: inline-block; background: rgba(227, 41, 25, 0.92); color: #fff;
+      font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+      padding: 5px 10px; border-radius: 999px;
+    }
+    .eligibility-pill {
+      background: rgba(16, 185, 129, 0.25); backdrop-filter: blur(6px);
+      border: 1px solid #10B981; color: #6EE7B7;
+      font-size: 0.78rem; font-weight: 700; padding: 6px 12px; border-radius: 999px;
+    }
+
+    /* Wide 3D Fan Showcase (Slide 8) */
+    .showcase-stage {
+      position: relative; height: 270px; width: 100%;
+      perspective: 1800px; display: flex; align-items: center; justify-content: center;
+      margin-top: 16px;
+    }
+    .showcase-track { position: relative; width: 220px; height: 250px; transform-style: preserve-3d; }
+    .showcase-card {
+      position: absolute; inset: 0; border-radius: 20px; padding: 16px; color: #fff;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: -14px 18px 36px rgba(20, 20, 20, 0.32);
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), z-index 0.1s, filter 0.35s ease;
+      cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;
+      overflow: hidden; animation: wavyCardTop 2.7s ease-in-out infinite;
+    }
+    .showcase-card:nth-child(2) { animation-delay: 0.25s; }
+    .showcase-card:nth-child(3) { animation-delay: 0.5s; }
+    .showcase-card:nth-child(4) { animation-delay: 0.75s; }
+    .showcase-card:nth-child(5) { animation-delay: 1.0s; }
+    .showcase-card:nth-child(6) { animation-delay: 1.25s; }
+    .showcase-card:nth-child(7) { animation-delay: 1.5s; }
+    .card-badge {
+      align-self: flex-start; font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+      background: rgba(20, 20, 20, 0.55); backdrop-filter: blur(6px);
+      padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.25);
+    }
+    .showcase-card h3 { font-family: 'Space Grotesk', sans-serif; font-size: 1.2rem; line-height: 1.15; margin-bottom: 4px; color: #fff; }
+    .showcase-card p { font-size: 0.78rem; line-height: 1.35; opacity: 0.92; color: #fff; }
+    .card-meta { font-size: 0.72rem; font-weight: 700; display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.25); }
+
+    .progress-bar {
+      position: fixed; bottom: 0; left: 0; height: 5px;
+      background: var(--brand-red); z-index: 60;
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hint-footer {
+      position: fixed; bottom: 12px; right: 28px; z-index: 40;
+      font-size: 0.75rem; font-weight: 700; color: var(--brand-muted);
+      background: rgba(253, 244, 223, 0.85); padding: 4px 12px;
+      border-radius: 999px; border: 1px solid rgba(20, 20, 20, 0.12);
+    }
+
+    @media (max-width: 960px) {
+      .hero-grid, .three-col, .four-col, .cover-content { grid-template-columns: 1fr; }
+      .nav-pills { display: none; }
+      .slide { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="webgl-bg"></canvas>
+
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="brand-logo"><span>bucketlis<span class="arc">t</span>t</span></div>
+      <span class="brand-tag">The Next Bet × Project</span>
+    </div>
+
+    <nav class="nav-pills" id="nav-pills">
+      <button class="nav-pill active" data-slide="0">1. Cover</button>
+      <button class="nav-pill" data-slide="1">2. Problem</button>
+      <button class="nav-pill" data-slide="2">3. Proof</button>
+      <button class="nav-pill" data-slide="3">4. ICP</button>
+      <button class="nav-pill" data-slide="4">5. Compete</button>
+      <button class="nav-pill" data-slide="5">6. Solution</button>
+      <button class="nav-pill" data-slide="6">7. Flow</button>
+      <button class="nav-pill" data-slide="7">8. 3D Map</button>
+      <button class="nav-pill" data-slide="8">9. Game</button>
+      <button class="nav-pill" data-slide="9">10. Model</button>
+      <button class="nav-pill" data-slide="10">11. Launch</button>
+      <button class="nav-pill" data-slide="11">12. Ask</button>
+    </nav>
+
+    <div class="controls-right">
+      <button class="btn-icon" id="prev-btn" title="Previous Slide (←)">←</button>
+      <span class="slide-counter" id="slide-counter">1 / 12</span>
+      <button class="btn-icon" id="next-btn" title="Next Slide (→)">→</button>
+    </div>
+  </header>
+
+  <main class="deck-stage">
+
+    <!-- SLIDE 1: COVER -->
+    <section class="slide cover-slide active" data-index="0">
+      <div class="cover-sunburst"></div>
+      <svg class="cover-mountains" viewBox="0 0 1440 240" preserveAspectRatio="none">
+        <path fill="#7D1B0E" fill-opacity="0.55" d="M0,180 L160,110 L320,165 L520,75 L730,150 L920,60 L1140,145 L1310,90 L1440,150 L1440,240 L0,240 Z"></path>
+        <path fill="#4F1109" fill-opacity="0.85" d="M0,210 L210,145 L410,195 L630,120 L840,185 L1080,105 L1280,175 L1440,130 L1440,240 L0,240 Z"></path>
+      </svg>
+
+      <div class="cover-content">
+        <div>
+          <div class="cover-pill">bucketlistt × the next bet</div>
+          <h1 class="cover-title">the view is better<br>from the edge.</h1>
+          <p class="cover-sub">
+            From <strong>“I can't”</strong> to <strong>“I just did.”</strong> An interactive 3D pitch on turning group-chat daydreams into booked adventures.
+          </p>
+          <button class="btn-secondary" style="font-size:1.02rem;padding:14px 26px;" onclick="goToSlide(1)">
+            Start Presentation →
+          </button>
+        </div>
+
+        <div class="bungee-stage">
+          <div class="bungee-rig">
+            <svg viewBox="0 0 260 400" width="100%" height="100%" style="overflow:visible;filter:drop-shadow(0 18px 28px rgba(20,20,20,0.35));">
+              <path d="M165,-80 Q155,90 175,215" stroke="#FFF9EC" stroke-width="6" fill="none" stroke-linecap="round"/>
+              <g transform="translate(115, 200) rotate(-14)">
+                <path d="M58,12 L42,58 L28,68" stroke="#FFF9EC" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M68,18 L52,65 L40,76" stroke="#FFF9EC" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M38,66 L-12,92" stroke="#FFF9EC" stroke-width="24" stroke-linecap="round" fill="none"/>
+                <path d="M6,82 L-18,48 L-34,36" stroke="#FFF9EC" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M-6,92 L-45,98 L-64,95" stroke="#FFF9EC" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <circle cx="-26" cy="100" r="15" fill="#FFF9EC"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: THE PROBLEM (From PPT Slide 2) -->
+    <section class="slide" data-index="1">
+      <div class="container">
+        <div class="eyebrow">the problem</div>
+        <h2>everyone saves the reel.<br><span class="highlight-red">almost no one books.</span></h2>
+
+        <div class="three-col" style="margin-top:20px;">
+          <div class="card">
+            <h3>Group chats stall</h3>
+            <p>“Let’s go” rarely becomes a date, a deposit or a booking.</p>
+          </div>
+          <div class="card">
+            <h3>Fear wins</h3>
+            <p>Bungee, rafting and paragliding thrill and scare in equal measure. Hesitation beats excitement.</p>
+          </div>
+          <div class="card">
+            <h3>Pages can’t rehearse</h3>
+            <p>A gallery can’t show how the moment feels, so trust never builds.</p>
+          </div>
+        </div>
+
+        <div class="card-gold">
+          The gap between “I want to” and “I booked” is where bucketlistt loses customers.
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: THE PROOF (From PPT Slide 3) -->
+    <section class="slide" data-index="2">
+      <div class="container">
+        <div class="eyebrow">the proof</div>
+        <h2>we didn’t guess this.<br><span class="highlight-red">people told us.</span></h2>
+
+        <div class="four-col" style="margin-top:20px;">
+          <div class="card">
+            <h3>Customer voice</h3>
+            <p>“At first everyone says let’s go, let’s go. But when we see the actual cost, then it’s a problem.”<br><strong>Naman, 21 · Tumkur</strong></p>
+          </div>
+          <div class="card">
+            <h3>Survey (5 of 5)</h3>
+            <p><strong>40% (2/5)</strong> dropped out over parent permission; <strong>20% each</strong> cited money, no time, and fear.</p>
+          </div>
+          <div class="card">
+            <h3>Group chat proof</h3>
+            <p>Goa Gang chat died at <strong>21:42</strong> when Varad’s papa said no — trip cancelled at <strong>21:45</strong>.</p>
+          </div>
+          <div class="card">
+            <h3>WhatsApp &amp; Site</h3>
+            <p>Messaged Bucketlistt desk Sat 12 Dec at <strong>7:58 am</strong> for a 5-friend Rishikesh quote — <strong>no reply by 8:04 am</strong>.</p>
+          </div>
+        </div>
+
+        <div class="card-gold">
+          Every card carries a real person or a real source.
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: WHO AND WHERE / ICP (From PPT Slide 4) -->
+    <section class="slide" data-index="3">
+      <div class="container">
+        <div class="eyebrow">who and where</div>
+        <h2>built for the <span class="highlight-red">group chat.</span></h2>
+
+        <div class="three-col" style="margin-top:20px;">
+          <div class="card">
+            <h3>Ideal customer</h3>
+            <p>Ages 18–35, urban, active on Instagram, travels in groups of 4–8, books on mobile.</p>
+          </div>
+          <div class="card">
+            <h3>The Planner</h3>
+            <p>Wants to turn talk into a trip. Tired of chasing friends to commit and pay.</p>
+          </div>
+          <div class="card">
+            <h3>The Hesitant Friend</h3>
+            <p>Wants the thrill but fears the unknown. Needs to feel it and see others commit.</p>
+          </div>
+        </div>
+
+        <div class="card-gold">
+          Market: India adventure tourism — USD 24.5B in 2026 (16.06% CAGR, IMARC Group). Pilot: three of bucketlistt’s destinations.
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: THE COMPETITION (From PPT Slide 5) -->
+    <section class="slide" data-index="4">
+      <div class="container">
+        <div class="eyebrow">the competition</div>
+        <h2>everyone shows the view.<br><span class="highlight-red">we let you feel it.</span></h2>
+
+        <div class="table-wrap" style="margin-top:18px;">
+          <table class="comp-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>bucketlistt</th>
+                <th>Thrillophilia</th>
+                <th>MakeMyTrip</th>
+                <th>Klook</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Photos and video</td>
+                <td class="b-col">Yes</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <td>3D simulation</td>
+                <td class="b-col">Planned (Live POV)</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+              </tr>
+              <tr>
+                <td>Group booking</td>
+                <td class="b-col">Planned (10% Lock)</td>
+                <td>Basic</td>
+                <td>Basic</td>
+                <td>Basic</td>
+              </tr>
+              <tr>
+                <td>Fear and trust support</td>
+                <td class="b-col">Planned (Parent Mode)</td>
+                <td>Text FAQ</td>
+                <td>Text FAQ</td>
+                <td>Reviews</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card-gold">
+          Competitors show the place. We let people rehearse the moment.
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: THE SOLUTION + REALISTIC 3D BUNGEE POV SIMULATOR (From PPT Slide 6) -->
+    <section class="slide" data-index="5">
+      <div class="container">
+        <div class="eyebrow">the solution</div>
+        <h2>feel it. <span class="highlight-red">then book it.</span></h2>
+
+        <div class="funnel-bar">
+          <div class="funnel-step">Reel</div>
+          <span class="funnel-arrow">→</span>
+          <div class="funnel-step">DM</div>
+          <span class="funnel-arrow">→</span>
+          <div class="funnel-step">Wish</div>
+          <span class="funnel-arrow">→</span>
+          <div class="funnel-step">Simulate</div>
+          <span class="funnel-arrow">→</span>
+          <div class="funnel-step booked">Book</div>
+        </div>
+
+        <div class="hero-grid" style="align-items:stretch;">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="card">
+              <h3>Simulator</h3>
+              <p>Answers fear. Run the adventure first.</p>
+            </div>
+            <div class="card">
+              <h3>3D maps</h3>
+              <p>Answer trust. See the place and what’s nearby.</p>
+            </div>
+            <div class="card">
+              <h3>Group commit</h3>
+              <p>Answers stalled chats. Lock in with a small deposit.</p>
+            </div>
+          </div>
+
+          <div class="sim-box">
+            <canvas id="sim-canvas"></canvas>
+            <div class="sim-overlay">
+              <div>
+                <span class="sim-badge">Live 3D Rishikesh Gorge POV</span>
+                <h3 style="font-family:'Space Grotesk';font-size:1.35rem;margin-top:8px;text-shadow:0 2px 10px rgba(0,0,0,0.6);">
+                  147m Himalayan Bungee
+                </h3>
+                <p style="font-size:0.82rem;color:#F1F5F9;max-width:250px;margin-top:3px;text-shadow:0 1px 6px rgba(0,0,0,0.6);">
+                  Rehearse the jump before you book.
+                </p>
+              </div>
+              <div class="sim-hud">
+                <div>ALT: <strong id="hud-alt">147 m</strong></div>
+                <div>SPD: <strong id="hud-spd">0 km/h</strong></div>
+                <div>FORCE: <strong id="hud-g">1.0 G</strong></div>
+              </div>
+            </div>
+
+            <div class="sim-controls">
+              <button class="btn-primary" id="trigger-jump-btn">🪂 Jump From Platform</button>
+              <span class="eligibility-pill" id="jump-status">Standing on Steel Edge · 147m</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: HOW IT WORKS (From PPT Slide 7) -->
+    <section class="slide" data-index="6">
+      <div class="container">
+        <div class="eyebrow">how it works</div>
+        <h2>from your wish to <span class="highlight-red">your heartbeat.</span></h2>
+
+        <div class="four-col" style="margin-top:20px;">
+          <div class="card">
+            <h3>1. Type a wish</h3>
+            <p>No login. Just say what you’d never dare.</p>
+          </div>
+          <div class="card">
+            <h3>2. Match a scene</h3>
+            <p>Skydive, bungee, scuba or trek.</p>
+          </div>
+          <div class="card">
+            <h3>3. Feel it</h3>
+            <p>Sound, vibration, fear meter. Scream for a bonus.</p>
+          </div>
+          <div class="card">
+            <h3>4. Book it</h3>
+            <p>See your fear score, then go to bucketlistt.com.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: 3D EXPLORE + AUTO-ROTATING 3D DESTINATION CARDS (From PPT Slide 8) -->
+    <section class="slide" data-index="7">
+      <div class="container">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+          <div>
+            <div class="eyebrow">3D explore</div>
+            <h2>know the place <span class="highlight-red">before you go.</span></h2>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn-secondary" style="padding:8px 14px;font-size:0.85rem;" id="fan-spread-btn">Spread 3D</button>
+            <button class="btn-primary" style="padding:8px 14px;font-size:0.85rem;" id="fan-cycle-btn">Next →</button>
+          </div>
+        </div>
+
+        <div class="three-col" style="margin-top:10px;">
+          <div class="card" style="padding:16px 20px;">
+            <h3>Fly in</h3>
+            <p>Click any destination to fly into 3D with exact pin, address and directions.</p>
+          </div>
+          <div class="card" style="padding:16px 20px;">
+            <h3>Find nearby</h3>
+            <p>Restaurants, hotels and lodges within 1–2 km, with rating, price and open status.</p>
+          </div>
+          <div class="card" style="padding:16px 20px;">
+            <h3>“I’m here” mode</h3>
+            <p>A live 3D view around you, with routes and Street View.</p>
+          </div>
+        </div>
+
+        <div class="showcase-stage">
+          <div class="showcase-track" id="showcase-track">
+            <div class="showcase-card" style="background: linear-gradient(155deg, #E32919 0%, #7F1D1D 100%);">
+              <span class="card-badge">Rishikesh · Bungee</span>
+              <div><h3>Maa Ganga Bungee</h3><p>147m jump platform + nearby Tapovan stays.</p></div>
+              <div class="card-meta"><span>₹2,000+</span><span>★ 4.9</span></div>
+            </div>
+            <div class="showcase-card" style="background: linear-gradient(155deg, #0EA5E9 0%, #1E3A8A 100%);">
+              <span class="card-badge">Rishikesh · Rafting</span>
+              <div><h3>16 KM Ganga Rapids</h3><p>Shivpuri start pin & riverside cafes.</p></div>
+              <div class="card-meta"><span>₹1,250</span><span>6–10 Squad</span></div>
+            </div>
+            <div class="showcase-card" style="background: linear-gradient(155deg, #F59E0B 0%, #92400E 100%);">
+              <span class="card-badge">Bir Billing · Sky</span>
+              <div><h3>Himalayan Paragliding</h3><p>Takeoff ridge & landing zone 3D map.</p></div>
+              <div class="card-meta"><span>₹2,500+</span><span>Wind-Checked</span></div>
+            </div>
+            <div class="showcase-card" style="background: linear-gradient(155deg, #10B981 0%, #064E3B 100%);">
+              <span class="card-badge">Tehri · Water</span>
+              <div><h3>Tehri Lake Sports</h3><p>Jet ski, flyboarding & lakeside lodges.</p></div>
+              <div class="card-meta"><span>Combo Deals</span><span>Verified</span></div>
+            </div>
+            <div class="showcase-card" style="background: linear-gradient(155deg, #8B5CF6 0%, #4C1D95 100%);">
+              <span class="card-badge">Mount Abu · Sky</span>
+              <div><h3>Tandem Skydiving</h3><p>10,000 ft dropzone & directions.</p></div>
+              <div class="card-meta"><span>Bucketlistt Top</span><span>View Pin</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: THE GAME (From PPT Slide 9) -->
+    <section class="slide" data-index="8">
+      <div class="container">
+        <div class="eyebrow">the game</div>
+        <h2>play, earn, invite, <span class="highlight-red">repeat.</span></h2>
+
+        <div class="four-col" style="margin-top:20px;">
+          <div class="card">
+            <h3>Credits</h3>
+            <p>Earn them by playing.</p>
+          </div>
+          <div class="card">
+            <h3>Daily challenge</h3>
+            <p>One short challenge a day.</p>
+          </div>
+          <div class="card">
+            <h3>Referrals</h3>
+            <p>Earn when a friend finishes a level.</p>
+          </div>
+          <div class="card">
+            <h3>Group deposit</h3>
+            <p>Lock the group in with a small amount.</p>
+          </div>
+        </div>
+
+        <div class="card-gold">
+          Tone: challenge, never shame.
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: BUSINESS MODEL (From PPT Slide 11) -->
+    <section class="slide" data-index="9">
+      <div class="container">
+        <div class="eyebrow">business model</div>
+        <h2>how this makes <span class="highlight-red">bucketlistt money.</span></h2>
+
+        <div class="three-col" style="margin-top:20px;">
+          <div class="card">
+            <h3>More bookings</h3>
+            <p>Visitors who have felt the moment arrive ready to book.</p>
+          </div>
+          <div class="card">
+            <h3>Group deposits</h3>
+            <p>A small commitment turns a chat into a date.</p>
+          </div>
+          <div class="card">
+            <h3>Repeat visits</h3>
+            <p>Credits and challenges bring people back.</p>
+          </div>
+        </div>
+
+        <div class="card-gold">
+          Pilot cost: ~₹1.2L–₹1.8L for 6 weeks (3D assets, Maps API, WhatsApp/DM messaging, cloud hosting &amp; voice).
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: LAUNCH AND MARKET (From PPT Slide 12) -->
+    <section class="slide" data-index="10">
+      <div class="container">
+        <div class="eyebrow">launch and market</div>
+        <h2>six weeks. <span class="highlight-red">three destinations.</span></h2>
+
+        <div class="funnel-bar">
+          <div class="funnel-step">Reel</div>
+          <span class="funnel-arrow">→</span>
+          <div class="funnel-step">DM</div>
+          <span class="funnel-arrow">→</span>
+          <div class="funnel-step">Simulation</div>
+          <span class="funnel-arrow">→</span>
+          <div class="funnel-step booked">Booking</div>
+        </div>
+
+        <div class="three-col" style="margin-top:10px;">
+          <div class="card">
+            <h3>Footfall</h3>
+            <p>DM links and shared challenges bring new visitors.</p>
+          </div>
+          <div class="card">
+            <h3>Conversion</h3>
+            <p>People who felt it arrive ready to book.</p>
+          </div>
+          <div class="card">
+            <h3>Revenue</h3>
+            <p>Higher intent per visitor plus group deposits.</p>
+          </div>
+        </div>
+
+        <div class="card-gold">
+          Baseline: 6+ min unanswered WhatsApp desk &amp; 40% parent-veto drop-off → Track: comments → clicks → 3D run → 10% deposit → booking.
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: THE ASK (From PPT Slide 13) -->
+    <section class="slide" data-index="11">
+      <div class="container">
+        <div class="eyebrow">the ask</div>
+        <h2>what we need <span class="highlight-red">to start.</span></h2>
+
+        <div class="three-col" style="margin-top:20px;">
+          <div class="card">
+            <h3>Pick</h3>
+            <p>Three pilot destinations and one success target.</p>
+          </div>
+          <div class="card">
+            <h3>Share</h3>
+            <p>The activity feed and media permissions.</p>
+          </div>
+          <div class="card">
+            <h3>Open</h3>
+            <p>Instagram account access and one brand contact.</p>
+          </div>
+        </div>
+
+        <div class="card-gold" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <span>A six-week pilot will tell us whether feeling it first lifts bookings.</span>
+          <button class="btn-secondary" style="padding:8px 16px;font-size:0.88rem;" onclick="goToSlide(0)">↺ Replay Deck</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="progress-bar" id="progress-bar" style="width: 8.33%;"></div>
+  <div class="hint-footer">Use ← → keys or click cards to interact in 3D</div>
+
+  <script>
+    // ============================================================
+    // 1. SLIDE NAVIGATION & STATE (12 SLIDES)
+    // ============================================================
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const navPills = Array.from(document.querySelectorAll('.nav-pill'));
+    const counterEl = document.getElementById('slide-counter');
+    const progressEl = document.getElementById('progress-bar');
+    let currentSlide = 0;
+
+    function goToSlide(index) {
+      if (index < 0) index = 0;
+      if (index >= slides.length) index = slides.length - 1;
+      currentSlide = index;
+
+      slides.forEach((s, i) => {
+        s.classList.remove('active', 'prev');
+        if (i === currentSlide) s.classList.add('active');
+        else if (i < currentSlide) s.classList.add('prev');
+      });
+
+      navPills.forEach((p, i) => p.classList.toggle('active', i === currentSlide));
+      counterEl.textContent = `${currentSlide + 1} / ${slides.length}`;
+      progressEl.style.width = `${((currentSlide + 1) / slides.length) * 100}%`;
+    }
+
+    document.getElementById('prev-btn').addEventListener('click', () => goToSlide(currentSlide - 1));
+    document.getElementById('next-btn').addEventListener('click', () => goToSlide(currentSlide + 1));
+    navPills.forEach(p => p.addEventListener('click', () => goToSlide(Number(p.dataset.slide))));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        goToSlide(currentSlide + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goToSlide(currentSlide - 1);
+      }
+    });
+
+    // ============================================================
+    // 2. CIRCULAR AUTO-ROTATING 3D CARD FAN (SLIDE 8: 3D EXPLORE)
+    // ============================================================
+    const showcaseCards = Array.from(document.querySelectorAll('#showcase-track .showcase-card'));
+    let showcaseFocus = 0;
+    let showcaseSpread = true;
+
+    function layoutShowcase() {
+      const n = showcaseCards.length;
+      showcaseCards.forEach((card, i) => {
+        let rel = (i - showcaseFocus + n) % n;
+        if (rel > Math.floor(n / 2)) rel -= n;
+        const absRel = Math.abs(rel);
+        if (showcaseSpread) {
+          const tx = rel * 115;
+          const ty = absRel * -10;
+          const tz = -absRel * 85;
+          const ry = rel < 0 ? 26 : rel > 0 ? -26 : 0;
+          const scale = rel === 0 ? 1.06 : Math.max(0.78, 1 - absRel * 0.08);
+          card.style.transform = `translate3d(${tx}px, ${ty}px, ${tz}px) rotateY(${ry}deg) scale(${scale})`;
+          card.style.zIndex = 20 - absRel;
+          card.style.filter = rel === 0 ? 'brightness(1.05)' : 'brightness(0.85)';
+        } else {
+          const tx = rel * 40;
+          const tz = -absRel * 45;
+          card.style.transform = `translate3d(${tx}px, 0px, ${tz}px) rotateY(-22deg)`;
+          card.style.zIndex = 20 - absRel;
+        }
+      });
+    }
+
+    let showcaseTimer = null;
+    function startShowcaseAutoPlay() {
+      if (showcaseTimer) clearInterval(showcaseTimer);
+      showcaseTimer = setInterval(() => {
+        showcaseFocus = (showcaseFocus + 1) % showcaseCards.length;
+        layoutShowcase();
+      }, 5500);
+    }
+
+    showcaseCards.forEach((card, i) => {
+      card.addEventListener('click', () => {
+        showcaseFocus = i;
+        layoutShowcase();
+        startShowcaseAutoPlay();
+      });
+    });
+
+    document.getElementById('fan-cycle-btn').addEventListener('click', () => {
+      showcaseFocus = (showcaseFocus + 1) % showcaseCards.length;
+      layoutShowcase();
+      startShowcaseAutoPlay();
+    });
+
+    document.getElementById('fan-spread-btn').addEventListener('click', () => {
+      showcaseSpread = !showcaseSpread;
+      layoutShowcase();
+    });
+
+    layoutShowcase();
+    startShowcaseAutoPlay();
+
+    // ============================================================
+    // 3. BACKGROUND 3D WEBGL SCENE (BUNGEE + GANGA RIVER + PEAKS)
+    // ============================================================
+    (function initBgWebGL() {
+      if (typeof THREE === 'undefined') return;
+      const canvas = document.getElementById('webgl-bg');
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 4.5, 18);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+      const dirLight = new THREE.DirectionalLight(0xfff1d6, 0.9);
+      dirLight.position.set(8, 14, 10);
+      scene.add(dirLight);
+
+      const riverGeo = new THREE.PlaneGeometry(42, 18, 36, 18);
+      riverGeo.rotateX(-Math.PI / 2);
+      const river = new THREE.Mesh(
+        riverGeo,
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.22, flatShading: true })
+      );
+      river.position.set(0, -5.2, -4);
+      scene.add(river);
+
+      const peakGroup = new THREE.Group();
+      const peakColors = [0xE32919, 0xF4B41A, 0x141414];
+      for (let i = 0; i < 7; i++) {
+        const h = 3.5 + (i % 3) * 1.8;
+        const r = 2.4 + (i % 2) * 1.1;
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(r, h, 4),
+          new THREE.MeshBasicMaterial({ color: peakColors[i % 3], wireframe: true, transparent: true, opacity: 0.13 })
+        );
+        cone.position.set(-14 + i * 4.8, -3.5 + h / 2, -10 - (i % 2) * 3);
+        cone.rotation.y = i * 0.6;
+        peakGroup.add(cone);
+      }
+      scene.add(peakGroup);
+
+      const bungeeGroup = new THREE.Group();
+      bungeeGroup.position.set(8.5, 3.8, -3);
+      bungeeGroup.add(new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 1.2), new THREE.MeshStandardMaterial({ color: 0x141414 })));
+      const jumper = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), new THREE.MeshStandardMaterial({ color: 0xE32919 }));
+      bungeeGroup.add(jumper);
+      const cordGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -2, 0)]);
+      const cord = new THREE.Line(cordGeo, new THREE.LineBasicMaterial({ color: 0x141414 }));
+      bungeeGroup.add(cord);
+      scene.add(bungeeGroup);
+
+      let mouseX = 0, mouseY = 0;
+      window.addEventListener('mousemove', (e) => {
+        mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+        mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+      });
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        camera.position.x += (mouseX * 1.1 - camera.position.x) * 0.04;
+        camera.position.y += (4.5 - mouseY * 0.6 - camera.position.y) * 0.04;
+        camera.lookAt(0, 0, -2);
+
+        const pos = riverGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), z = pos.getZ(i);
+          pos.setY(i, Math.sin(x * 0.45 + t * 2.2) * 0.22 + Math.cos(z * 0.5 + t * 1.6) * 0.16);
+        }
+        pos.needsUpdate = true;
+
+        const dropY = -3.2 + Math.sin(t * 2.4) * 2.2 * Math.abs(Math.cos(t * 0.6));
+        jumper.position.set(Math.sin(t * 1.4) * 0.25, dropY, 0);
+        const cordPos = cord.geometry.attributes.position;
+        cordPos.setXYZ(1, jumper.position.x, jumper.position.y, 0);
+        cordPos.needsUpdate = true;
+
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+
+    // ============================================================
+    // 4. HYPER-REALISTIC 3D RISHIKESH BUNGEE POV SIMULATOR (SLIDE 6)
+    // ============================================================
+    (function initSimWebGL() {
+      if (typeof THREE === 'undefined') return;
+      const canvas = document.getElementById('sim-canvas');
+      const box = canvas.parentElement;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x93C5FD);
+      scene.fog = new THREE.FogExp2(0xBAE6FD, 0.011);
+
+      const camera = new THREE.PerspectiveCamera(62, 1.4, 0.1, 300);
+
+      scene.add(new THREE.HemisphereLight(0xFFF7ED, 0x334155, 0.9));
+      const sun = new THREE.DirectionalLight(0xFFE4B5, 1.4);
+      sun.position.set(25, 65, -40);
+      scene.add(sun);
+
+      const sunDisc = new THREE.Mesh(
+        new THREE.SphereGeometry(6, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0xFEF08A })
+      );
+      sunDisc.position.set(35, 55, -130);
+      scene.add(sunDisc);
+
+      const waterGeo = new THREE.PlaneGeometry(160, 220, 64, 64);
+      waterGeo.rotateX(-Math.PI / 2);
+      const water = new THREE.Mesh(
+        waterGeo,
+        new THREE.MeshPhongMaterial({
+          color: 0x0284C7, emissive: 0x064E3B, emissiveIntensity: 0.25,
+          specular: 0xE0F2FE, shininess: 95, flatShading: true
+        })
+      );
+      water.position.set(0, -48, -25);
+      scene.add(water);
+
+      function buildCliff(side) {
+        const geo = new THREE.PlaneGeometry(180, 90, 36, 20);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i);
+          pos.setZ(i, Math.sin(x * 0.14) * 4.5 + Math.cos(y * 0.22) * 3.5 + (Math.random() - 0.5) * 2.2);
+        }
+        geo.computeVertexNormals();
+        const cliff = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x574436, roughness: 0.92, flatShading: true }));
+        cliff.rotation.y = side * (Math.PI / 2 - 0.12);
+        cliff.position.set(-side * 26, -12, -35);
+        scene.add(cliff);
+
+        for (let t = 0; t < 18; t++) {
+          const tree = new THREE.Mesh(
+            new THREE.ConeGeometry(1.6 + (t % 3) * 0.5, 6 + (t % 2) * 2, 6),
+            new THREE.MeshStandardMaterial({ color: 0x166534, flatShading: true })
+          );
+          tree.position.set(-side * (23 + (t % 3) * 2), 28 + (t % 2) * 2, -85 + t * 7.5);
+          scene.add(tree);
+        }
+      }
+      buildCliff(-1);
+      buildCliff(1);
+
+      const platformGroup = new THREE.Group();
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.3, 10), new THREE.MeshStandardMaterial({ color: 0x1E293B, metalness: 0.6, roughness: 0.4 }));
+      deck.position.set(0, 14, 3);
+      platformGroup.add(deck);
+      [-1.9, 1.9].forEach(rx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 10), new THREE.MeshStandardMaterial({ color: 0xE32919, metalness: 0.4 }));
+        rail.position.set(rx, 14.65, 3);
+        platformGroup.add(rail);
+      });
+      scene.add(platformGroup);
+
+      const streakCount = 120;
+      const streakGeo = new THREE.BufferGeometry();
+      const streakPos = new Float32Array(streakCount * 3);
+      for (let i = 0; i < streakCount; i++) {
+        streakPos[i * 3] = (Math.random() - 0.5) * 18;
+        streakPos[i * 3 + 1] = Math.random() * 65 - 45;
+        streakPos[i * 3 + 2] = (Math.random() - 0.5) * 18 - 4;
+      }
+      streakGeo.setAttribute('position', new THREE.BufferAttribute(streakPos, 3));
+      const streaks = new THREE.Points(streakGeo, new THREE.PointsMaterial({ color: 0xFFFFFF, size: 0.28, transparent: true, opacity: 0.0 }));
+      scene.add(streaks);
+
+      function playWindRush() {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const bufferSize = ctx.sampleRate * 4.5;
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(220, ctx.currentTime);
+          filter.frequency.exponentialRampToValueAtTime(1100, ctx.currentTime + 1.8);
+          filter.frequency.exponentialRampToValueAtTime(280, ctx.currentTime + 4.2);
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.01, ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 1.4);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 4.4);
+          noise.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+          noise.start();
+        } catch (e) {}
+      }
+
+      let jumpState = 'idle';
+      let jumpTime = 0;
+      const statusEl = document.getElementById('jump-status');
+      const hudAlt = document.getElementById('hud-alt');
+      const hudSpd = document.getElementById('hud-spd');
+      const hudG = document.getElementById('hud-g');
+
+      document.getElementById('trigger-jump-btn').addEventListener('click', () => {
+        jumpState = 'jumping';
+        jumpTime = 0;
+        statusEl.textContent = '3... 2... 1... FREEFALL! 🪂';
+        playWindRush();
+      });
+
+      function resizeSim() {
+        const w = box.clientWidth || 460;
+        const h = box.clientHeight || 390;
+        renderer.setSize(w, h);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+      window.addEventListener('resize', resizeSim);
+      resizeSim();
+
+      const clock = new THREE.Clock();
+      function animateSim() {
+        requestAnimationFrame(animateSim);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const t = clock.getElapsedTime();
+
+        const wPos = waterGeo.attributes.position;
+        for (let i = 0; i < wPos.count; i++) {
+          const wx = wPos.getX(i), wz = wPos.getZ(i);
+          wPos.setY(i, Math.sin(wx * 0.22 + t * 3.0) * 0.45 + Math.cos(wz * 0.18 + t * 2.4) * 0.35);
+        }
+        wPos.needsUpdate = true;
+
+        if (jumpState === 'idle') {
+          camera.position.set(Math.sin(t * 1.3) * 0.08, 16.0 + Math.sin(t * 2.2) * 0.05, -2.1);
+          camera.lookAt(0, -35, -18);
+          camera.fov += (62 - camera.fov) * 0.1;
+          camera.updateProjectionMatrix();
+          streaks.material.opacity = 0;
+          hudAlt.textContent = '147 m'; hudSpd.textContent = '0 km/h'; hudG.textContent = '1.0 G';
+        } else {
+          jumpTime += dt;
+          const drop = 55 * (1 - Math.exp(-jumpTime * 0.55) * Math.cos(jumpTime * 2.35));
+          const camY = 16.0 - drop;
+          const swayX = Math.sin(jumpTime * 1.9) * 2.2;
+          camera.position.set(swayX, camY, -2.1 - Math.min(jumpTime * 3.2, 8));
+          camera.lookAt(swayX * 0.4, -48 + Math.sin(jumpTime * 2.1) * 18, -24);
+
+          const speedEst = Math.abs(Math.sin(jumpTime * 2.35) * Math.exp(-jumpTime * 0.35)) * 116;
+          camera.fov += ((62 + (speedEst / 116) * 26) - camera.fov) * 0.15;
+          camera.updateProjectionMatrix();
+
+          streaks.material.opacity = Math.min(0.75, speedEst / 90);
+          const sPos = streakGeo.attributes.position;
+          for (let i = 0; i < streakCount; i++) {
+            sPos.array[i * 3 + 1] += dt * (20 + speedEst * 0.45);
+            if (sPos.array[i * 3 + 1] > 25) sPos.array[i * 3 + 1] = -45;
+          }
+          sPos.needsUpdate = true;
+
+          hudAlt.textContent = `${Math.max(18, Math.round(147 - (drop / 55) * 125))} m`;
+          hudSpd.textContent = `${Math.round(speedEst)} km/h`;
+          hudG.textContent = `${(1.0 + Math.abs(Math.cos(jumpTime * 2.35)) * 1.8 * Math.exp(-jumpTime * 0.3)).toFixed(1)} G`;
+
+          if (jumpTime > 2.4 && jumpTime < 4.5) statusEl.textContent = 'CORD CATCH! Elastic Rebound ⚡';
+          else if (jumpTime >= 4.5) statusEl.textContent = 'Cold Feet Conquered! ✓ Booked';
+          if (jumpTime > 7.2) jumpState = 'idle';
+        }
+        renderer.render(scene, camera);
+      }
+      animateSim();
+    })();
+  </script>
+</body>
+</html>
